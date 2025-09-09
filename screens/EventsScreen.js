@@ -13,7 +13,8 @@ import {
 import { Video } from 'expo-av';
 import YoutubePlayer from 'react-native-youtube-iframe';
 import GradientBackground from '../components/GradientBackground';
-import { useRoute } from '@react-navigation/native';  // 👈 Importar useRoute
+import { useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context'; // 👈 SafeArea
 
 const obtenerMesYDia = (fechaStr) => {
   const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -41,7 +42,8 @@ const EventosScreen = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [eventoSeleccionado, setEventoSeleccionado] = useState(null);
 
-  const route = useRoute(); // 👈 Recibir params
+  const route = useRoute();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     const urlBase = Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
@@ -52,7 +54,6 @@ const EventosScreen = () => {
       .catch((error) => console.error('Error al obtener eventos:', error));
   }, []);
 
-  // 👇 Si vengo desde Home con un evento, abrir modal directamente
   useEffect(() => {
     if (route.params?.evento) {
       setEventoSeleccionado(route.params.evento);
@@ -126,71 +127,95 @@ const EventosScreen = () => {
 
   return (
     <GradientBackground>
-      <FlatList
-        data={eventos}
-        key={'grid-1'}
-        numColumns={1}
-        keyExtractor={(item) => item.id.toString()}
-        renderItem={renderItem}
-        contentContainerStyle={styles.lista}
-      />
-
-      {/* Modal Detalle Evento */}
-      <Modal visible={modalVisible} animationType="slide" onRequestClose={cerrarModal}>
-        <View style={styles.modalContainer}>
-          <Text style={styles.modalTitulo}>{eventoSeleccionado?.nombre}</Text>
-
-          {eventoSeleccionado?.imagen_url && (
-            esYouTube(eventoSeleccionado.imagen_url) && extraerYouTubeID(eventoSeleccionado.imagen_url) ? (
-              <YoutubePlayer height={220} play={false} videoId={extraerYouTubeID(eventoSeleccionado.imagen_url)} />
-            ) : esVideoArchivo(eventoSeleccionado.imagen_url) ? (
-              <Video
-                source={{ uri: eventoSeleccionado.imagen_url }}
-                style={{ width: '100%', height: 220 }}
-                useNativeControls
-                resizeMode="contain"
-              />
-            ) : (
-              <Image
-                source={{ uri: eventoSeleccionado.imagen_url }}
-                style={{ width: '100%', height: 220 }}
-                resizeMode="contain"
-              />
-            )
-          )}
-
-          <Text style={styles.modalLabel}>Descripción:</Text>
-          <Text style={styles.modalDescripcion}>{eventoSeleccionado?.descripcion}</Text>
-
-          <Text style={styles.modalLabel}>Lugar:</Text>
-          <Text style={styles.modalDescripcion}>{eventoSeleccionado?.lugar || 'No especificado'}</Text>
-
-          <Text style={styles.modalLabel}>Fecha:</Text>
-          <Text style={styles.modalDescripcion}>{eventoSeleccionado?.fecha_evento || 'No especificada'}</Text>
-
-          <Text style={styles.modalLabel}>Hora:</Text>
-          <Text style={styles.modalDescripcion}>{eventoSeleccionado?.hora_evento || 'No especificada'}</Text>
-
-          <View style={styles.botonesModal}>
-            <TouchableOpacity onPress={compartirEvento} style={styles.boton}>
-              <Text style={styles.botonTexto}>Compartir</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={cerrarModal} style={[styles.boton, styles.botonCerrar]}>
-              <Text style={styles.botonTexto}>Cerrar</Text>
-            </TouchableOpacity>
-          </View>
+      <SafeAreaView style={{ flex: 1 }}>
+        {/* 🔹 HEADER FIJO */}
+        <View style={styles.headerContainer}>
+          <Text style={styles.header}>📅 Eventos</Text>
         </View>
-      </Modal>
+
+        {/* 🔹 LISTA SCROLLABLE */}
+        <FlatList
+          data={eventos}
+          key={'grid-1'}
+          numColumns={1}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={renderItem}
+          contentContainerStyle={[
+            styles.lista,
+            { paddingBottom: insets.bottom + 80 }, // 👈 respeta footer
+          ]}
+        />
+
+        {/* Modal Detalle Evento */}
+        <Modal visible={modalVisible} animationType="slide" onRequestClose={cerrarModal}>
+          <View style={styles.modalContainer}>
+            <Text style={styles.modalTitulo}>{eventoSeleccionado?.nombre}</Text>
+
+            {eventoSeleccionado?.imagen_url && (
+              esYouTube(eventoSeleccionado.imagen_url) &&
+              extraerYouTubeID(eventoSeleccionado.imagen_url) ? (
+                <YoutubePlayer
+                  height={220}
+                  play={false}
+                  videoId={extraerYouTubeID(eventoSeleccionado.imagen_url)}
+                />
+              ) : esVideoArchivo(eventoSeleccionado.imagen_url) ? (
+                <Video
+                  source={{ uri: eventoSeleccionado.imagen_url }}
+                  style={{ width: '100%', height: 220 }}
+                  useNativeControls
+                  resizeMode="contain"
+                />
+              ) : (
+                <Image
+                  source={{ uri: eventoSeleccionado.imagen_url }}
+                  style={{ width: '100%', height: 220 }}
+                  resizeMode="contain"
+                />
+              )
+            )}
+
+            <Text style={styles.modalLabel}>Descripción:</Text>
+            <Text style={styles.modalDescripcion}>{eventoSeleccionado?.descripcion}</Text>
+
+            <Text style={styles.modalLabel}>Lugar:</Text>
+            <Text style={styles.modalDescripcion}>{eventoSeleccionado?.lugar || 'No especificado'}</Text>
+
+            <Text style={styles.modalLabel}>Fecha:</Text>
+            <Text style={styles.modalDescripcion}>{eventoSeleccionado?.fecha_evento || 'No especificada'}</Text>
+
+            <Text style={styles.modalLabel}>Hora:</Text>
+            <Text style={styles.modalDescripcion}>{eventoSeleccionado?.hora_evento || 'No especificada'}</Text>
+
+            <View style={styles.botonesModal}>
+              <TouchableOpacity onPress={compartirEvento} style={styles.boton}>
+                <Text style={styles.botonTexto}>Compartir</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={cerrarModal} style={[styles.boton, styles.botonCerrar]}>
+                <Text style={styles.botonTexto}>Cerrar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      </SafeAreaView>
     </GradientBackground>
   );
 };
 
 const styles = StyleSheet.create({
+  headerContainer: {
+    paddingTop: 10,
+    paddingBottom: 15,
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+  },
+  header: {
+    fontSize: 26,
+    fontWeight: 'bold',
+    color: '#007bff',
+  },
   lista: {
     padding: 8,
-  },
-  row: {
-    justifyContent: 'space-between',
   },
   card: {
     flex: 1,

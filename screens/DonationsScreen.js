@@ -1,10 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Linking, ScrollView, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Image,
+  Linking,
+  ScrollView,
+  ActivityIndicator,
+} from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import GradientBackground from '../components/GradientBackground';
+import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 
 const DonationsScreen = () => {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const [donations, setDonations] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -14,13 +25,13 @@ const DonationsScreen = () => {
 
   useEffect(() => {
     fetch('http://10.0.2.2:3000/donaciones') // ⚠️ 10.0.2.2 si usas emulador Android
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         setDonations(data);
         setLoading(false);
       })
-      .catch(err => {
-        console.error("❌ Error al cargar donaciones:", err);
+      .catch((err) => {
+        console.error('❌ Error al cargar donaciones:', err);
         setLoading(false);
       });
   }, []);
@@ -28,51 +39,73 @@ const DonationsScreen = () => {
   if (loading) {
     return (
       <GradientBackground>
-        <View style={{ flex:1, justifyContent:'center', alignItems:'center' }}>
-          <ActivityIndicator size="large" color="#fff" />
-          <Text style={{ color: theme.textColor }}>Cargando donaciones...</Text>
-        </View>
+        <SafeAreaView style={{ flex: 1 }}>
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+            <ActivityIndicator size="large" color="#fff" />
+            <Text style={{ color: theme.textColor }}>Cargando donaciones...</Text>
+          </View>
+        </SafeAreaView>
       </GradientBackground>
     );
   }
 
   return (
     <GradientBackground>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={[styles.title, { color: theme.textColor }]}>Donaciones</Text>
-
-        <View style={styles.list}>
-          {donations.map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              style={styles.card}
-              onPress={() => handleDonate(item.url)}
-              activeOpacity={0.8}
-            >
-              <Image source={{ uri: item.imagen_url }} style={styles.image} />
-              <Text style={[styles.cardTitle, { color: theme.textColor }]} numberOfLines={1}>
-                {item.titulo}
-              </Text>
-              <Text style={styles.cardSubtitle} numberOfLines={2}>
-                {item.descripcion}
-              </Text>
-            </TouchableOpacity>
-          ))}
+      <SafeAreaView style={{ flex: 1 }}>
+        {/* 🔹 HEADER FIJO */}
+        <View style={styles.headerContainer}>
+          <Text style={styles.header}>💝 Donaciones</Text>
         </View>
-      </ScrollView>
+
+        {/* 🔹 CONTENIDO SCROLLABLE */}
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: insets.bottom + 80 }, // respeta el footer
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.list}>
+            {donations.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.card}
+                onPress={() => handleDonate(item.url)}
+                activeOpacity={0.8}
+              >
+                <Image source={{ uri: item.imagen_url }} style={styles.image} />
+                <Text
+                  style={[styles.cardTitle, { color: theme.textColor }]}
+                  numberOfLines={1}
+                >
+                  {item.titulo}
+                </Text>
+                <Text style={styles.cardSubtitle} numberOfLines={2}>
+                  {item.descripcion}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
     </GradientBackground>
   );
 };
 
 const styles = StyleSheet.create({
-  scroll: {
-    padding: 10,
+  headerContainer: {
+    paddingTop: 10,
+    paddingBottom: 15,
+    alignItems: 'center',
+    backgroundColor: 'transparent', // 👈 cámbialo si quieres un fondo sólido
   },
-  title: {
+  header: {
     fontSize: 26,
     fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 15,
+    color: '#007bff',
+  },
+  scroll: {
+    paddingHorizontal: 15,
   },
   list: {
     flexDirection: 'column',

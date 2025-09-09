@@ -1,15 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
-  FlatList,
+  ScrollView,
   TouchableOpacity,
   StyleSheet,
   Platform,
+  Image,
+  Dimensions,
 } from 'react-native';
 import axios from 'axios';
 import { useTheme } from '../context/ThemeContext';
 import GradientBackground from '../components/GradientBackground';
+
+const { width } = Dimensions.get('window');
 
 export default function HomeScreen({ navigation }) {
   const [anuncios, setAnuncios] = useState([]);
@@ -17,32 +21,47 @@ export default function HomeScreen({ navigation }) {
   const [videos, setVideos] = useState([]);
   const { theme } = useTheme();
 
+  const scrollRef = useRef(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+
   const BASE_URL =
     Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
 
-  // 🔹 Últimos Anuncios
+  // 🔹 Últimos Anuncios (máx 5)
   useEffect(() => {
-    axios.get(`${BASE_URL}/mensajes?limit=3`)
+    axios.get(`${BASE_URL}/mensajes?limit=5`)
       .then((res) => setAnuncios(res.data))
       .catch((err) => console.error('❌ Error cargando anuncios:', err));
   }, []);
 
-  // 🔹 Últimos Eventos
+  // 🔹 Últimos Eventos (máx 5)
   useEffect(() => {
-    axios.get(`${BASE_URL}/eventos?limit=3`)
+    axios.get(`${BASE_URL}/eventos?limit=5`)
       .then((res) => setEventos(res.data))
       .catch((err) => console.error('❌ Error cargando eventos:', err));
   }, []);
 
-  // 🔹 Últimos Videos
+  // 🔹 Últimos Videos (máx 5)
   useEffect(() => {
-    axios.get(`${BASE_URL}/videos?limit=3`)
+    axios.get(`${BASE_URL}/videos?limit=5`)
       .then((res) => setVideos(res.data))
       .catch((err) => console.error('❌ Error cargando videos:', err));
   }, []);
 
-  // 🔹 Render Anuncio
-  const renderAnuncio = ({ item }) => (
+  // 🔹 Autoplay del carrusel de eventos
+  useEffect(() => {
+    if (eventos.length > 0) {
+      const interval = setInterval(() => {
+        let nextIndex = (currentIndex + 1) % eventos.length;
+        scrollRef.current?.scrollTo({ x: nextIndex * width, animated: true });
+        setCurrentIndex(nextIndex);
+      }, 3000);
+
+      return () => clearInterval(interval);
+    }
+  }, [currentIndex, eventos.length]);
+
+  const renderAnuncio = (item) => (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: theme.mainColor + '20' }]}
       onPress={() => navigation.navigate('Messages', { anuncio: item })}
@@ -50,32 +69,52 @@ export default function HomeScreen({ navigation }) {
       <Text style={[styles.cardTitle, { color: theme.textColor }]} numberOfLines={1}>
         {item.contenido}
       </Text>
-      <Text style={[styles.cardMeta, { color: theme.textColor }]}>
+      <Text style={[styles.cardMeta, { color: theme.secondaryTextColor }]}>
         {item.autor} • {new Date(item.fecha_publicacion).toLocaleDateString()}
       </Text>
     </TouchableOpacity>
   );
 
-  // 🔹 Render Evento
-  const renderEvento = ({ item }) => (
-    <TouchableOpacity
-      style={[styles.card, { backgroundColor: theme.mainColor + '20' }]}
-      onPress={() => navigation.navigate('Events', { evento: item })}
-    >
-      <Text style={[styles.cardTitle, { color: theme.textColor }]} numberOfLines={1}>
+ const renderEvento = (item) => (
+  <TouchableOpacity
+    activeOpacity={0.8}
+    style={{ width }}
+    onPress={() => navigation.navigate('Events', { evento: item })}
+  >
+    {/* Imagen del evento */}
+    {item.imagen_url ? (
+      <Image
+        source={{ uri: item.imagen_url }}
+        style={styles.eventImage}
+        resizeMode="cover"
+      />
+    ) : (
+      <View
+        style={[
+          styles.eventImage,
+          { backgroundColor: '#ccc', justifyContent: 'center', alignItems: 'center' },
+        ]}
+      >
+        <Text style={{ color: '#333' }}>📷 Sin imagen</Text>
+      </View>
+    )}
+    {/* Texto sobre la imagen */}
+    <View style={styles.eventOverlay}>
+      <Text style={[styles.cardTitle, { color: '#fff' }]} numberOfLines={1}>
         {item.nombre}
       </Text>
-      <Text style={[styles.cardMeta, { color: theme.textColor }]}>
-        {new Date(item.fecha_evento).toLocaleDateString()} • {item.lugar || 'Lugar no especificado'}
+      <Text style={[styles.cardMeta, { color: '#eee' }]}>
+        {new Date(item.fecha_evento).toLocaleDateString()} •{' '}
+        {item.lugar || 'Lugar no especificado'}
       </Text>
-    </TouchableOpacity>
-  );
+    </View>
+  </TouchableOpacity>
+);
 
-  // 🔹 Render Video
-  const renderVideo = ({ item }) => (
+  const renderVideo = (item) => (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: theme.mainColor + '20' }]}
-      onPress={() => navigation.navigate('Videos', { video: item })} // ✅ Envia el video seleccionado
+      onPress={() => navigation.navigate('Videos', { video: item })}
     >
       <Text style={[styles.cardTitle, { color: theme.textColor }]} numberOfLines={1}>
         🎥 {item.titulo}
@@ -85,45 +124,92 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <GradientBackground>
-      <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.container}>
+        {/* 🔹 Carrusel de Eventos */}
+        <Text style={[styles.sectionTitle, { color: theme.textColor }]}>
+          📅 Próximos eventos
+        </Text>
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          style={{ width }}
+        >
+          {eventos.map((item) => (
+            <View key={`evento-${item.id}`}>
+              {renderEvento(item)}
+            </View>
+          ))}
+        </ScrollView>
+
         {/* 🔹 Últimos Anuncios */}
         <Text style={[styles.sectionTitle, { color: theme.textColor }]}>
           📢 Últimos anuncios
         </Text>
-        <FlatList
-          data={anuncios}
-          keyExtractor={(item) => `anuncio-${item.id}`}
-          renderItem={renderAnuncio}
-        />
-
-        {/* 🔹 Últimos Eventos */}
-        <Text style={[styles.sectionTitle, { color: theme.textColor, marginTop: 20 }]}>
-          📅 Próximos eventos
-        </Text>
-        <FlatList
-          data={eventos}
-          keyExtractor={(item) => `evento-${item.id}`}
-          renderItem={renderEvento}
-        />
+        {anuncios.map((item) => (
+          <View key={`anuncio-${item.id}`}>
+            {renderAnuncio(item)}
+          </View>
+        ))}
 
         {/* 🔹 Últimos Videos */}
-        <Text style={[styles.sectionTitle, { color: theme.textColor, marginTop: 20 }]}>
+        <Text style={[styles.sectionTitle, { color: theme.textColor }]}>
           🎥 Últimos videos
         </Text>
-        <FlatList
-          data={videos}
-          keyExtractor={(item) => `video-${item.id}`}
-          renderItem={renderVideo}
-        />
-      </View>
+        {videos.map((item) => (
+          <View key={`video-${item.id}`}>
+            {renderVideo(item)}
+          </View>
+        ))}
+      </ScrollView>
     </GradientBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20 },
-  sectionTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 10 },
-  card: { padding: 12, borderRadius: 10, marginBottom: 10 },
-  cardTitle: { fontSize: 16, fontWeight: '500' },
-  cardMeta: { fontSize: 12, marginTop: 4 },
+  container: {
+    padding: 20,
+    paddingBottom: 100,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 12,
+    marginTop: 20,
+  },
+  card: {
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  cardMeta: {
+    fontSize: 13,
+    marginTop: 4,
+  },
+  eventImage: {
+    width: width - 40,
+    height: 200,
+    borderRadius: 12,
+    marginHorizontal: 20,
+    marginBottom: 10,
+  },
+  eventOverlay: {
+    position: 'absolute',
+    bottom: 25,
+    left: 30,
+    right: 30,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    padding: 10,
+    borderRadius: 8,
+  },
 });
